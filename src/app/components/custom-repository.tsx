@@ -8,6 +8,7 @@ import { InteractiveDiff } from "./interactive-diff";
 import { TreeRows, Stats, directoryPaths, navigateRows } from "./tree-rows";
 import { ActionIcon } from "./action-icon";
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
+import { useCustomRepositoryState } from "../hooks/use-custom-repository-state";
 
 export function RepositoryPath({ environmentId, path, onChange }: { environmentId: string; path: string; onChange: (path: string) => void }) {
   const rpc = useRpc<typeof rpcContract>();
@@ -29,41 +30,38 @@ export function RepositoryPath({ environmentId, path, onChange }: { environmentI
   </div>;
 }
 
-export function CustomRepository({ environmentId, path, onChange }: { environmentId: string; path: string; onChange: (path: string) => void }) {
+export function CustomRepository({ threadId, environmentId, path, onChange }: { threadId: string; environmentId: string; path: string; onChange: (path: string) => void }) {
   const rpc = useRpc<typeof rpcContract>();
-  const [scope, setScope] = useState<"working" | "all" | "commit" | "recent">("working");
+  const [state, update] = useCustomRepositoryState(threadId, path);
+  const { scope, branch, view, query, selected } = state;
+  const sha = scope === "recent" ? state.recent : state.commit;
   const [branchList, setBranchList] = useState<string[]>([]);
-  const [branch, setBranch] = useState("");
   const [commits, setCommits] = useState<Commit[]>([]);
-  const [sha, setSha] = useState("");
   const [revision, setRevision] = useState(0);
   const [files, setFiles] = useState<ChangedFile[]>([]);
-  const [selected, setSelected] = useState("");
   const [range, setRange] = useState<{ from: string; to: string }>();
   const [patch, setPatch] = useState("");
   const [error, setError] = useState("");
-  const [view, setView] = useState<"unified" | "split">("unified");
-  const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const collapsed = new Set(state.collapsed);
   const filtered = filterFiles(changedEntries(files), query);
   const tree = buildTree(filtered);
-  const toggle = (folder: string) => setCollapsed(previous => { const next = new Set(previous); if (!next.delete(folder)) next.add(folder); return next; });
+  const toggle = (folder: string) => { const next = new Set(collapsed); if (!next.delete(folder)) next.add(folder); update({ collapsed: [...next] }); };
   useEffect(() => {
     if (scope !== "all") return;
     let active = true;
     rpc.call("customBranches", { environmentId, customPath: path }).then(result => {
-      if (active) { setBranchList(result); setBranch(current => result.includes(current) ? current : result.includes("main") ? "main" : result[0] ?? ""); }
+      if (active) { setBranchList(result); if (!branch) update({ branch: result.includes("main") ? "main" : result[0] ?? "" }); }
     }, cause => { if (active) setError(String(cause)); });
     return () => { active = false; };
   }, [rpc, environmentId, path, scope]);
   useEffect(() => {
     let active = true;
-    setFiles([]); setSelected(""); setPatch(""); setRange(undefined); setError("");
+    setFiles([]); setPatch(""); setRange(undefined); setError("");
     if (scope === "working" || scope === "all") {
       if (scope === "all" && !branch) return () => { active = false; };
-      rpc.call("workingChanges", { environmentId, customPath: path, ...(scope === "all" ? { branch } : {}) }).then(result => { if (active) { setFiles(result.files); setSelected(result.files[0]?.path ?? ""); } }, cause => { if (active) setError(String(cause)); });
+      rpc.call("workingChanges", { environmentId, customPath: path, ...(scope === "all" ? { branch } : {}) }).then(result => { if (active) { setFiles(result.files); if (!result.files.some(file => file.path === selected)) update({ selected: result.files[0]?.path ?? "" }); } }, cause => { if (active) setError(String(cause)); });
     } else {
-      rpc.call("customHistory", { environmentId, customPath: path }).then(result => { if (active) { setCommits(result.commits); setSha(previous => result.commits.some(c => c.sha === previous) ? previous : result.commits[0]?.sha ?? ""); } }, cause => { if (active) setError(String(cause)); });
+      rpc.call("customHistory", { environmentId, customPath: path }).then(result => { if (active) { setCommits(result.commits); if (!sha) update({ [scope]: result.commits[0]?.sha ?? "" }); } }, cause => { if (active) setError(String(cause)); });
     }
     return () => { active = false; };
   }, [rpc, environmentId, path, scope, branch, revision]);
@@ -72,7 +70,7 @@ export function CustomRepository({ environmentId, path, onChange }: { environmen
     let active = true;
     setRange(undefined); setFiles([]); setPatch("");
     rpc.call("customCommittedChanges", { environmentId, customPath: path, selection: { kind: scope === "commit" ? "commit" : "since", sha } }).then(result => {
-      if (active) { setFiles(result.files); setSelected(result.files[0]?.path ?? ""); setRange({ from: result.from, to: result.to }); }
+      if (active) { setFiles(result.files); if (!result.files.some(file => file.path === selected)) update({ selected: result.files[0]?.path ?? "" }); setRange({ from: result.from, to: result.to }); }
     }, cause => { if (active) setError(String(cause)); });
     return () => { active = false; };
   }, [rpc, environmentId, path, scope, sha, revision]);
@@ -89,17 +87,17 @@ export function CustomRepository({ environmentId, path, onChange }: { environmen
   return <div className="dt-root">
     <RepositoryPath environmentId={environmentId} path={path} onChange={onChange} />
     <header className="dt-toolbar"><strong>Diff Tree</strong>
-      <select aria-label="Changes scope" className="dt-select" value={scope} onChange={event => { setSha(""); setScope(event.target.value as typeof scope); }}><option value="working">Uncommitted</option><option value="all">All changes</option><option value="recent">Recent commits</option><option value="commit">Single commit</option></select>
-      {scope === "all" && <select aria-label="Base branch" className="dt-select" value={branch} onChange={event => setBranch(event.target.value)}>{branchList.map(name => <option key={name}>{name}</option>)}</select>}
-      {(scope === "recent" || scope === "commit") && <select aria-label="Commit" className="dt-select" value={sha} onChange={event => setSha(event.target.value)}>{commits.map(commit => <option key={commit.sha} value={commit.sha}>{commit.shortSha} · {commit.subject}</option>)}</select>}
+      <select aria-label="Changes scope" className="dt-select" value={scope} onChange={event => update({ scope: event.target.value as typeof scope })}><option value="working">Uncommitted</option><option value="all">All changes</option><option value="recent">Recent commits</option><option value="commit">Single commit</option></select>
+      {scope === "all" && <select aria-label="Base branch" className="dt-select" value={branch} onChange={event => update({ branch: event.target.value })}>{branch && !branchList.includes(branch) && <option value={branch}>{branch}</option>}{branchList.map(name => <option key={name}>{name}</option>)}</select>}
+      {(scope === "recent" || scope === "commit") && <select aria-label="Commit" className="dt-select" value={sha} onChange={event => update({ [scope]: event.target.value })}>{sha && !commits.some(commit => commit.sha === sha) && <option value={sha}>{sha.slice(0, 8)} · Not in current history</option>}{commits.map(commit => <option key={commit.sha} value={commit.sha}>{commit.shortSha} · {commit.subject}</option>)}</select>}
       <button className="dt-action dt-text-action" type="button" onClick={() => setRevision(value => value + 1)}>Refresh</button>
     </header>
     {error && <div role="alert" className="dt-notice dt-error">{error}</div>}
-    <div className="dt-browser"><aside className="dt-sidebar"><div className="dt-search"><Icon name="Search" className="dt-icon" /><input aria-label="Search files" placeholder="Search by path…" maxLength={256} value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><Icon name="X" className="dt-icon" /></button>}</div>
-      <div className="dt-tree-toolbar"><span>{filtered.length} / {files.length} files</span><button type="button" title="Expand all" aria-label="Expand all" onClick={() => setCollapsed(new Set())}><ActionIcon kind="expand" /></button><button type="button" title="Collapse all" aria-label="Collapse all" disabled={!!query.trim()} onClick={() => setCollapsed(new Set(directoryPaths(tree)))}><ActionIcon kind="collapse" /></button></div>
-      <nav aria-label="Changes tree" className="dt-tree" onKeyDown={navigateRows}>{filtered.length ? <TreeRows directory={tree} collapsed={collapsed} toggle={toggle} selected={selected} select={setSelected} searching={!!query.trim()} /> : <div className="dt-notice">{query ? "No matching files." : "No changes."}</div>}</nav>
+    <div className="dt-browser"><aside className="dt-sidebar"><div className="dt-search"><Icon name="Search" className="dt-icon" /><input aria-label="Search files" placeholder="Search by path…" maxLength={256} value={query} onChange={event => update({ query: event.target.value })} />{query && <button type="button" aria-label="Clear search" onClick={() => update({ query: "" })}><Icon name="X" className="dt-icon" /></button>}</div>
+      <div className="dt-tree-toolbar"><span>{filtered.length} / {files.length} files</span><button type="button" title="Expand all" aria-label="Expand all" onClick={() => update({ collapsed: [] })}><ActionIcon kind="expand" /></button><button type="button" title="Collapse all" aria-label="Collapse all" disabled={!!query.trim()} onClick={() => update({ collapsed: directoryPaths(tree) })}><ActionIcon kind="collapse" /></button></div>
+      <nav aria-label="Changes tree" className="dt-tree" onKeyDown={navigateRows}>{filtered.length ? <TreeRows directory={tree} collapsed={collapsed} toggle={toggle} selected={selected} select={path => update({ selected: path })} searching={!!query.trim()} /> : <div className="dt-notice">{query ? "No matching files." : "No changes."}</div>}</nav>
       <footer className="dt-summary"><Stats {...buildTree(changedEntries(files))} /><span>{scope === "working" ? "Working copy" : scope === "all" ? `From ${branch}` : sha.slice(0, 8)}</span></footer></aside>
-      <div className="dt-content"><div className="dt-view-toolbar"><strong>{selected}</strong><div className="dt-segment"><button type="button" aria-pressed={view === "unified"} onClick={() => setView("unified")}>Unified</button><button type="button" aria-pressed={view === "split"} onClick={() => setView("split")}>Split</button></div></div><div className="dt-diff-body">{patch && <InteractiveDiff patch={patch} path={`${path}/${selected}`} revision={scope === "working" ? "Working copy" : sha} view={view} />}</div></div>
+      <div className="dt-content"><div className="dt-view-toolbar"><strong>{selected}</strong><div className="dt-segment"><button type="button" aria-pressed={view === "unified"} onClick={() => update({ view: "unified" })}>Unified</button><button type="button" aria-pressed={view === "split"} onClick={() => update({ view: "split" })}>Split</button></div></div><div className="dt-diff-body">{patch && <InteractiveDiff patch={patch} path={`${path}/${selected}`} revision={scope === "working" ? "Working copy" : sha} view={view} />}</div></div>
     </div>
   </div>;
 }

@@ -141,7 +141,7 @@ function ThreadPanel({ threadId }: { threadId: string }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [preferences.refreshOnReturn]);
   const setCustomPath = (customPath: string) => update({ customPath });
-  if (state.customPath && environment) return <CustomRepository key={state.customPath} environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />;
+  if (state.customPath && environment) return <CustomRepository key={state.customPath} threadId={threadId} environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />;
   return <div className="dt-root">
     {environment && <RepositoryPath environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />}
     <header className="dt-toolbar">

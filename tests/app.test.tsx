@@ -73,6 +73,92 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("restores the custom repository comparison and branch after reopening the thread", async () => {
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      customBranches: () => ["main", "develop"],
+      workingChanges: () => ({ files: [file("src/app.ts")], truncated: false }),
+      workingPatch: () => patch("src/app.ts"),
+    };
+    const first = await open([], {}, rpc);
+    fireEvent.change(first.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(first.getByRole("button", { name: "Use path" }));
+    await first.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(first.getByLabelText("Changes scope"), { target: { value: "all" } });
+    await first.findByRole("option", { name: "develop" });
+    fireEvent.change(first.getByLabelText("Base branch"), { target: { value: "develop" } });
+    first.lifecycle.unmount(); clearThreadViewCache();
+    const restored = await open([], {}, rpc);
+    expect((restored.getByLabelText("Changes scope") as HTMLSelectElement).value).toBe("all");
+    await restored.findByRole("option", { name: "develop" });
+    expect((restored.getByLabelText("Base branch") as HTMLSelectElement).value).toBe("develop");
+  });
+  it("keeps custom comparison choices separate for each repository", async () => {
+    const rpc = {
+      resolveWorkspace: ({ customPath }: { customPath: string }) => ({ path: customPath }),
+      customBranches: () => ["main", "develop"],
+      workingChanges: () => ({ files: [file("app.ts")], truncated: false }),
+      workingPatch: () => patch("app.ts"),
+    };
+    const slot = await open([], {}, rpc);
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await slot.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(slot.getByLabelText("Changes scope"), { target: { value: "all" } });
+    await slot.findByRole("option", { name: "develop" });
+    fireEvent.change(slot.getByLabelText("Base branch"), { target: { value: "develop" } });
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/frontend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await waitFor(() => expect((slot.getByLabelText("Changes scope") as HTMLSelectElement).value).toBe("working"));
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await waitFor(() => expect((slot.getByLabelText("Changes scope") as HTMLSelectElement).value).toBe("all"));
+    expect((slot.getByLabelText("Base branch") as HTMLSelectElement).value).toBe("develop");
+  });
+  it("restores the selected historical commit and diff layout", async () => {
+    const a = "a".repeat(40), b = "b".repeat(40);
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      workingChanges: () => ({ files: [file("app.ts")], truncated: false }),
+      workingPatch: () => patch("app.ts"),
+      customHistory: () => ({ commits: [a, b].map(sha => ({ sha, shortSha: sha.slice(0, 8), subject: sha === a ? "First" : "Second", author: "Test", timestamp: 1 })), hasMore: false }),
+      customCommittedChanges: () => ({ from: a, to: b, label: "Commit", files: [file("app.ts")], truncated: false }),
+      customCommittedPatch: () => patch("app.ts"),
+    };
+    const first = await open([], {}, rpc);
+    fireEvent.change(first.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(first.getByRole("button", { name: "Use path" }));
+    await first.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(first.getByLabelText("Changes scope"), { target: { value: "commit" } });
+    await first.findByRole("option", { name: /Second/ });
+    fireEvent.change(first.getByLabelText("Commit"), { target: { value: b } });
+    fireEvent.click(first.getByRole("button", { name: "Split" }));
+    first.lifecycle.unmount(); clearThreadViewCache();
+    const restored = await open([], {}, rpc);
+    expect((restored.getByLabelText("Changes scope") as HTMLSelectElement).value).toBe("commit");
+    await restored.findByRole("option", { name: /Second/ });
+    expect((restored.getByLabelText("Commit") as HTMLSelectElement).value).toBe(b);
+    expect(restored.getByRole("button", { name: "Split" }).getAttribute("aria-pressed")).toBe("true");
+  });
+  it("restores the custom tree selection, search and collapsed folders", async () => {
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      workingChanges: () => ({ files: [file("src/first.ts"), file("other/second.ts")], truncated: false }),
+      workingPatch: ({ path }: { path: string }) => patch(path),
+    };
+    const first = await open([], {}, rpc);
+    fireEvent.change(first.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(first.getByRole("button", { name: "Use path" }));
+    fireEvent.click(await first.findByRole("button", { name: /second.ts/ }));
+    fireEvent.click(first.getByRole("button", { name: /src/ }));
+    fireEvent.change(first.getByLabelText("Search files"), { target: { value: "second" } });
+    first.lifecycle.unmount(); clearThreadViewCache();
+    const restored = await open([], {}, rpc);
+    expect((restored.getByLabelText("Search files") as HTMLInputElement).value).toBe("second");
+    expect((await restored.findByRole("button", { name: /second.ts/ })).getAttribute("aria-current")).toBe("true");
+    fireEvent.click(restored.getByRole("button", { name: "Clear search" }));
+    expect(restored.getByRole("button", { name: /src/ }).getAttribute("aria-expanded")).toBe("false");
+  });
   it("renders the custom repository tree with the same folder and file controls", async () => {
     const slot = await open([], {}, {
       resolveWorkspace: () => ({ path: "/repos/backend" }),
