@@ -73,6 +73,26 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("renders the custom repository tree with the same folder and file controls", async () => {
+    const slot = await open([], {}, {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      workingChanges: () => ({ files: [file("src/app.ts", { additions: 3, deletions: 1 })], truncated: false }),
+      workingPatch: () => patch("src/app.ts"),
+    });
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    const folder = await slot.findByRole("button", { name: /src/ });
+    expect(folder.getAttribute("aria-expanded")).toBe("true");
+    const row = slot.getByRole("button", { name: /app.ts/ });
+    expect(row.querySelector(".dt-file-icon")).toBeTruthy();
+    expect(row.textContent).toContain("+3");
+    expect(row.textContent).toContain("−1");
+    expect(row.getAttribute("style")).toContain("46px");
+    fireEvent.click(folder);
+    expect(slot.queryByRole("button", { name: /app.ts/ })).toBeNull();
+    fireEvent.change(slot.getByLabelText("Search files"), { target: { value: "app.ts" } });
+    expect(slot.getByRole("button", { name: /app.ts/ })).toBeTruthy();
+  });
   it("switches to a custom repository and restores the thread workspace", async () => {
     const slot = await open([file("outer.ts")], {}, {
       resolveWorkspace: () => ({ path: "/repos/backend" }),
@@ -81,7 +101,7 @@ describe("Diff Tree panel", () => {
     });
     fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
     fireEvent.click(slot.getByRole("button", { name: "Use path" }));
-    await slot.findByRole("button", { name: "inner.ts" });
+    await slot.findByRole("button", { name: /inner.ts/ });
     expect(slot.queryByText("outer.ts")).toBeNull();
     fireEvent.click(slot.getByRole("button", { name: "Use thread workspace" }));
     await slot.findByRole("button", { name: /outer.ts/ });

@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { buildTree, filterFiles } from "../../core/tree";
-import type { ChangedFile, Directory } from "../../core/tree";
+import type { ChangedFile } from "../../core/tree";
+import { changedEntries } from "../../core/worktree";
 import type { rpcContract, Commit } from "../../shared/contracts";
 import { InteractiveDiff } from "./interactive-diff";
-
-function RepositoryTree({ directory, selected, select }: { directory: Directory; selected: string; select: (path: string) => void }) {
-  return <>{directory.directories.map(child => <details key={child.path} open><summary className="dt-row dt-directory">{child.name} <span className="dt-count">{child.count}</span></summary><RepositoryTree directory={child} selected={selected} select={select} /></details>)}
-    {directory.files.map(file => <button className={`dt-row ${selected === file.path ? "dt-selected" : ""}`} type="button" title={file.path} key={file.path} onClick={() => select(file.path)}>{file.path.split("/").pop()}</button>)}</>;
-}
+import { TreeRows, Stats, directoryPaths, navigateRows } from "./tree-rows";
+import { ActionIcon } from "./action-icon";
+import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
 
 export function RepositoryPath({ environmentId, path, onChange }: { environmentId: string; path: string; onChange: (path: string) => void }) {
   const rpc = useRpc<typeof rpcContract>();
@@ -45,6 +44,10 @@ export function CustomRepository({ environmentId, path, onChange }: { environmen
   const [error, setError] = useState("");
   const [view, setView] = useState<"unified" | "split">("unified");
   const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const filtered = filterFiles(changedEntries(files), query);
+  const tree = buildTree(filtered);
+  const toggle = (folder: string) => setCollapsed(previous => { const next = new Set(previous); if (!next.delete(folder)) next.add(folder); return next; });
   useEffect(() => {
     if (scope !== "all") return;
     let active = true;
@@ -92,7 +95,10 @@ export function CustomRepository({ environmentId, path, onChange }: { environmen
       <button className="dt-action dt-text-action" type="button" onClick={() => setRevision(value => value + 1)}>Refresh</button>
     </header>
     {error && <div role="alert" className="dt-notice dt-error">{error}</div>}
-    <div className="dt-browser"><aside className="dt-sidebar"><div className="dt-search"><input aria-label="Search files" placeholder="Search by path…" value={query} onChange={event => setQuery(event.target.value)} /></div><nav aria-label="Changes tree" className="dt-tree">{files.length ? <RepositoryTree directory={buildTree(filterFiles(files, query))} selected={selected} select={setSelected} /> : <div className="dt-notice">No changes.</div>}</nav></aside>
+    <div className="dt-browser"><aside className="dt-sidebar"><div className="dt-search"><Icon name="Search" className="dt-icon" /><input aria-label="Search files" placeholder="Search by path…" maxLength={256} value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><Icon name="X" className="dt-icon" /></button>}</div>
+      <div className="dt-tree-toolbar"><span>{filtered.length} / {files.length} files</span><button type="button" title="Expand all" aria-label="Expand all" onClick={() => setCollapsed(new Set())}><ActionIcon kind="expand" /></button><button type="button" title="Collapse all" aria-label="Collapse all" disabled={!!query.trim()} onClick={() => setCollapsed(new Set(directoryPaths(tree)))}><ActionIcon kind="collapse" /></button></div>
+      <nav aria-label="Changes tree" className="dt-tree" onKeyDown={navigateRows}>{filtered.length ? <TreeRows directory={tree} collapsed={collapsed} toggle={toggle} selected={selected} select={setSelected} searching={!!query.trim()} /> : <div className="dt-notice">{query ? "No matching files." : "No changes."}</div>}</nav>
+      <footer className="dt-summary"><Stats {...buildTree(changedEntries(files))} /><span>{scope === "working" ? "Working copy" : scope === "all" ? `From ${branch}` : sha.slice(0, 8)}</span></footer></aside>
       <div className="dt-content"><div className="dt-view-toolbar"><strong>{selected}</strong><div className="dt-segment"><button type="button" aria-pressed={view === "unified"} onClick={() => setView("unified")}>Unified</button><button type="button" aria-pressed={view === "split"} onClick={() => setView("split")}>Split</button></div></div><div className="dt-diff-body">{patch && <InteractiveDiff patch={patch} path={`${path}/${selected}`} revision={scope === "working" ? "Working copy" : sha} view={view} />}</div></div>
     </div>
   </div>;
