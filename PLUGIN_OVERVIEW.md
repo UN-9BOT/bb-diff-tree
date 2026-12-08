@@ -2,7 +2,9 @@ Keep large reviews organized by directory, with file counts and line statistics 
 
 ## Review the right changes
 
-Use **Repository path** to review a local nested Git repository or another worktree while staying in the same thread. Enter an absolute path or a path relative to the thread workspace; reset it with **Use thread workspace**. The selected path is remembered per thread, and comparison and tree choices are saved separately per thread and repository. The custom-path viewer supports branch comparisons, uncommitted changes, commit history, search and unified/split diffs; full-tree browsing and image previews remain available in the thread-workspace viewer.
+Use **Repository path** to review a local nested Git repository or another worktree while staying in the same thread. Enter an absolute path or a path relative to the thread workspace; reset it with **Use thread workspace**. The selected path and comparison and tree choices are saved separately per tab and repository. The custom-path viewer supports branch comparisons, uncommitted changes, commit history, search and unified/split diffs; full-tree browsing and image previews remain available in the thread-workspace viewer.
+
+Open Diff Tree again to create a separate tab with its own repository and review state.
 
 Use **Fetch origin** to update remote-tracking branches and, when possible, compare against the matching `origin/*` branch. Local branches and worktree files are not changed.
 

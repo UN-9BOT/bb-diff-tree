@@ -31,9 +31,9 @@ export function RepositoryPath({ environmentId, path, onChange }: { environmentI
   </div>;
 }
 
-export function CustomRepository({ threadId, environmentId, path, onChange }: { threadId: string; environmentId: string; path: string; onChange: (path: string) => void }) {
+export function CustomRepository({ threadId, instance, environmentId, path, onChange }: { threadId: string; instance?: string; environmentId: string; path: string; onChange: (path: string) => void }) {
   const rpc = useRpc<typeof rpcContract>();
-  const [state, update] = useCustomRepositoryState(threadId, path);
+  const [state, update] = useCustomRepositoryState(threadId, path, instance);
   const { scope, branch, view, query, selected } = state;
   const sha = scope === "recent" ? state.recent : state.commit;
   const [branchList, setBranchList] = useState<string[]>([]);

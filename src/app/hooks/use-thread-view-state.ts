@@ -94,9 +94,9 @@ const entries = new Map<string, ReturnType<typeof createEntry>>();
 // Clear only memory; stored choices remain, as after a frontend reload.
 export function clearThreadViewCache() { entries.clear(); }
 
-export function useThreadViewState(threadId: string) {
+export function useThreadViewState(threadId: string, instance?: string) {
   const pluginId = usePluginId();
-  const key = JSON.stringify(["bb-plugin", pluginId, "thread-view-v1", threadId]);
+  const key = JSON.stringify(instance ? ["bb-plugin", pluginId, "thread-view-v1", threadId, instance] : ["bb-plugin", pluginId, "thread-view-v1", threadId]);
   const entry = useMemo(() => {
     let stored = entries.get(key);
     if (!stored) { stored = createEntry(key); entries.set(key, stored); }

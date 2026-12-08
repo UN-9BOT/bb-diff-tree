@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { loadPluginApp, mountPluginContentScripts, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { useSdk } from "@get-bb/plugin-sdk/app";
 import { SourcePreview } from "../src/app/components/source-preview";
@@ -40,9 +40,9 @@ const statusResult: Awaited<ReturnType<ReturnType<typeof useSdk>["environments"]
 };
 const cleanups: (() => void)[] = [];
 afterEach(() => { cleanups.splice(0).forEach(fn => fn()); clearFileRequests(); clearThreadViewCache(); localStorage.clear(); vi.restoreAllMocks(); });
-async function open(files: ChangedFile[], overrides: Record<string, unknown> = {}, rpc: Record<string, (input: any) => any> = {}, settings?: Record<string, string | number | boolean>, fileApi: Record<string, unknown> = {}, threadId = "thread-1") {
+async function open(files: ChangedFile[], overrides: Record<string, unknown> = {}, rpc: Record<string, (input: any) => any> = {}, settings?: Record<string, string | number | boolean>, fileApi: Record<string, unknown> = {}, threadId = "thread-1", params: { instance: string } | null = null) {
   const app = await loadPluginApp(() => import("../src/app/index"));
-  const slot = renderSlot(app.threadPanelActions[0]!, { threadId, params: null }, {
+  const slot = renderSlot(app.threadPanelActions[0]!, { threadId, params }, {
     rpc: { history: () => ({ commits: [], hasMore: false }), ...rpc },
     settings,
     composer: { text: "Existing draft", scope: { kind: "thread", threadId } },
@@ -60,7 +60,7 @@ async function open(files: ChangedFile[], overrides: Record<string, unknown> = {
     },
   });
   cleanups.push(() => slot.lifecycle.unmount());
-  await slot.findByRole("navigation", { name: /^(Changes|Worktree) tree$/ });
+  await within(slot.container).findByRole("navigation", { name: /^(Changes|Worktree) tree$/ });
   return slot;
 }
 
@@ -73,6 +73,54 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("creates a distinct tab each time the panel launcher is used", async () => {
+    const app = await loadPluginApp(() => import("../src/app/index"));
+    const openPanel = vi.fn((_options?: { params?: unknown; title?: string }) => true);
+    await app.threadPanelActions[0]!.run!({ threadId: "thread-1", openPanel });
+    await app.threadPanelActions[0]!.run!({ threadId: "thread-1", openPanel });
+    expect(openPanel.mock.calls[0][0]?.params).not.toEqual(openPanel.mock.calls[1][0]?.params);
+  });
+  it("keeps independent repositories in two tabs of the same thread", async () => {
+    const rpc = {
+      resolveWorkspace: ({ customPath }: { customPath: string }) => ({ path: customPath }),
+      workingChanges: ({ customPath }: { customPath: string }) => ({ files: [file(customPath.endsWith("backend") ? "backend.ts" : "frontend.ts")], truncated: false }),
+      workingPatch: ({ path }: { path: string }) => patch(path),
+    };
+    const first = await open([], {}, rpc, undefined, {}, "thread-1", { instance: "one" });
+    fireEvent.change(first.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(first.getByRole("button", { name: "Use path" }));
+    await first.findByRole("button", { name: /backend.ts/ });
+    const second = await open([], {}, rpc, undefined, {}, "thread-1", { instance: "two" });
+    fireEvent.change(within(second.container).getByLabelText("Repository path"), { target: { value: "/repos/frontend" } });
+    fireEvent.click(within(second.container).getByRole("button", { name: "Use path" }));
+    await within(second.container).findByRole("button", { name: /frontend.ts/ });
+    expect((within(first.container).getByLabelText("Repository path") as HTMLInputElement).value).toBe("/repos/backend");
+    expect(within(first.container).getByRole("button", { name: /backend.ts/ })).toBeTruthy();
+    first.lifecycle.unmount(); second.lifecycle.unmount(); clearThreadViewCache();
+    const restored = await open([], {}, rpc, undefined, {}, "thread-1", { instance: "one" });
+    expect((restored.getByLabelText("Repository path") as HTMLInputElement).value).toBe("/repos/backend");
+  });
+  it("keeps comparison choices separate even for two tabs of the same repository", async () => {
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      customBranches: () => ["main", "develop"],
+      workingChanges: () => ({ files: [file("app.ts")], truncated: false }),
+      workingPatch: () => patch("app.ts"),
+    };
+    const first = await open([], {}, rpc, undefined, {}, "thread-1", { instance: "one" });
+    fireEvent.change(first.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(first.getByRole("button", { name: "Use path" }));
+    await first.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(first.getByLabelText("Changes scope"), { target: { value: "all" } });
+    await first.findByRole("option", { name: "develop" });
+    fireEvent.change(first.getByLabelText("Base branch"), { target: { value: "develop" } });
+    const second = await open([], {}, rpc, undefined, {}, "thread-1", { instance: "two" });
+    fireEvent.change(within(second.container).getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(within(second.container).getByRole("button", { name: "Use path" }));
+    await within(second.container).findByRole("button", { name: /app.ts/ });
+    expect((within(second.container).getByLabelText("Changes scope") as HTMLSelectElement).value).toBe("working");
+    expect((within(first.container).getByLabelText("Base branch") as HTMLSelectElement).value).toBe("develop");
+  });
   it("fetches origin and compares against the updated remote-tracking branch", async () => {
     const fetch = vi.fn(() => ({ branches: ["main", "origin/main"] }));
     const rpc = {

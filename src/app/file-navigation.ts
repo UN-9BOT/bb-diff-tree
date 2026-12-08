@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+export function newTabParams() { return { instance: crypto.randomUUID() }; }
+
 // Session-only targets let successive chat links reuse the same panel tab.
 const targets = new Map<string, { path: string; sequence: number }>();
 const listeners = new Set<() => void>();

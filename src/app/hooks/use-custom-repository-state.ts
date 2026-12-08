@@ -39,9 +39,9 @@ function defaults(): CustomRepositoryState {
   return { scope: "working", branch: "", commit: "", recent: "", view: "unified", query: "", selected: "", collapsed: [] };
 }
 
-export function useCustomRepositoryState(threadId: string, path: string) {
+export function useCustomRepositoryState(threadId: string, path: string, instance?: string) {
   const pluginId = usePluginId();
-  const key = JSON.stringify(["bb-plugin", pluginId, "custom-repository-v1", threadId, path]);
+  const key = JSON.stringify(instance ? ["bb-plugin", pluginId, "custom-repository-v1", threadId, path, instance] : ["bb-plugin", pluginId, "custom-repository-v1", threadId, path]);
   const [state, setState] = useState(() => readState(key));
   const current = useRef(state);
   const update = useCallback((change: Partial<CustomRepositoryState>) => {

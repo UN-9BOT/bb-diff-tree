@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { experimental_Icon as Icon, useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
 import { usePreferences } from "../hooks/use-preferences";
 import { registerChatLinks } from "../chat-file-links";
-import { requestFile } from "../file-navigation";
+import { newTabParams, requestFile } from "../file-navigation";
 
 export function HeaderButton({ threadId }: { threadId: string }) {
   const navigate = useBbNavigate();
@@ -30,5 +30,5 @@ export function HeaderButton({ threadId }: { threadId: string }) {
       return true;
     } });
   }, [workspace, threadId, chatFileLinks, loading, navigate]);
-  return <button ref={button} type="button" className="dt-launch" aria-label="Open Diff Tree" title="Diff Tree — browse changes by folder" onClick={() => navigate.openThreadPanel({ actionId: "changes", title: "Diff Tree" })}><Icon name="GitBranch" className="dt-icon" /></button>;
+  return <button ref={button} type="button" className="dt-launch" aria-label="Open Diff Tree" title="Diff Tree — browse changes by folder" onClick={() => navigate.openThreadPanel({ actionId: "changes", title: "Diff Tree", params: newTabParams() })}><Icon name="GitBranch" className="dt-icon" /></button>;
 }

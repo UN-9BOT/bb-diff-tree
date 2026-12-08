@@ -18,7 +18,7 @@ import { FileIcon } from "./components/file-icon";
 import { HeaderButton } from "./components/header-button";
 import { usePreferences } from "./hooks/use-preferences";
 import { mountChatFileLinks } from "./chat-file-links";
-import { useFileRequest } from "./file-navigation";
+import { newTabParams, useFileRequest } from "./file-navigation";
 import { DiffLoading } from "./components/diff-loading";
 import { FileSource } from "./components/file-source";
 import { CustomRepository, RepositoryPath } from "./components/custom-repository";
@@ -102,15 +102,17 @@ function ChangesBrowser({ snapshot, environment, revision, state, update, browse
   </div>;
 }
 
-export function DiffTreePanel({ threadId }: { threadId: string }) {
-  return <ThreadPanel key={threadId} threadId={threadId} />;
+export function DiffTreePanel({ threadId, params }: { threadId: string; params?: unknown }) {
+  const instance = params && typeof params === "object" && "instance" in params && typeof params.instance === "string" && /^[a-zA-Z0-9-]{1,128}$/.test(params.instance) ? params.instance : undefined;
+  return <ThreadPanel key={JSON.stringify([threadId, instance])} threadId={threadId} instance={instance} />;
 }
 
-function ThreadPanel({ threadId }: { threadId: string }) {
+function ThreadPanel({ threadId, instance }: { threadId: string; instance?: string }) {
   const preferences = usePreferences();
-  const request = useFileRequest(threadId);
+  const fileRequest = useFileRequest(threadId);
+  const request = instance ? undefined : fileRequest;
   const previousRequest = useRef(request);
-  const [state, update] = useThreadViewState(threadId);
+  const [state, update] = useThreadViewState(threadId, instance);
   const { scope, base, count, startingCommit, commit, worktreeMode, requestSequence } = state;
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -141,7 +143,7 @@ function ThreadPanel({ threadId }: { threadId: string }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [preferences.refreshOnReturn]);
   const setCustomPath = (customPath: string) => update({ customPath });
-  if (state.customPath && environment) return <CustomRepository key={state.customPath} threadId={threadId} environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />;
+  if (state.customPath && environment) return <CustomRepository key={state.customPath} threadId={threadId} instance={instance} environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />;
   return <div className="dt-root">
     {environment && <RepositoryPath environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />}
     <header className="dt-toolbar">
@@ -180,6 +182,6 @@ function ThreadPanel({ threadId }: { threadId: string }) {
 }
 export default definePluginApp(app => {
   app.contentScripts.register({ id: "chat-file-links", mount: () => mountChatFileLinks() });
-  app.slots.threadPanelAction({ id: "changes", title: "Diff Tree", icon: "GitBranch", layout: "flush", component: DiffTreePanel });
+  app.slots.threadPanelAction({ id: "changes", title: "Diff Tree", icon: "GitBranch", layout: "flush", component: DiffTreePanel, run: ({ openPanel }) => { openPanel({ params: newTabParams() }); } });
   app.slots.experimental_threadHeaderAction({ id: "open", title: "Diff Tree", component: HeaderButton });
 });
