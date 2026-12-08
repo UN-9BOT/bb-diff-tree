@@ -73,6 +73,24 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("expands unchanged lines in a custom worktree diff", async () => {
+    const old = Array.from({ length: 180 }, (_, i) => `line ${i + 1}\n`).join("");
+    const next = old.replace("line 40\n", "changed 40\n").replace("line 140\n", "changed 140\n");
+    const content = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -39,3 +39,3 @@\n line 39\n-line 40\n+changed 40\n line 41\n@@ -139,3 +139,3 @@\n line 139\n-line 140\n+changed 140\n line 141\n";
+    const slot = await open([], {}, {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      workingChanges: () => ({ files: [file("a.ts")], truncated: false }),
+      workingPatch: () => ({ path: "a.ts", patch: content, truncated: false }),
+      workingContents: () => ({ old, next }),
+    });
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    let shadow: ShadowRoot;
+    await waitFor(() => { shadow = slot.container.querySelector("diffs-container")!.shadowRoot!; expect(shadow?.querySelector('[data-expand-up]')).toBeTruthy(); });
+    const gap = shadow!.querySelector('[data-separator]:not([data-separator-first]):not([data-separator-last])')!;
+    fireEvent.click(gap.querySelector('[data-expand-up]')!);
+    await waitFor(() => expect(shadow.querySelector('[data-column-number="42"]')).toBeTruthy());
+  });
   it("creates a distinct tab each time the panel launcher is used", async () => {
     const app = await loadPluginApp(() => import("../src/app/index"));
     const openPanel = vi.fn((_options?: { params?: unknown; title?: string }) => true);

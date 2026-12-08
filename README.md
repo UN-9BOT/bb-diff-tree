@@ -52,6 +52,8 @@ Each click on the Diff Tree header button or panel launcher opens a new tab. Tab
 
 Enter a local Git repository or worktree in **Repository path** and press **Use path** to review it without changing the thread workspace. Relative paths start at the thread workspace; an absolute path can point outside it. The scope, branch, commits, selected file, search, folder state and layout are saved separately for each tab and repository in browser storage. Use **Use thread workspace** to return. The custom-path viewer supports uncommitted changes, comparison with a selected branch, and commit history, with path search and unified/split diffs. The full-worktree browser, image previews, and workspace file links are available in the original thread-workspace viewer. Custom-path quotes identify files by absolute path.
 
+In custom-path diffs, use the arrows between hunks or at file edges to reveal unchanged lines. Context is limited to 512 KiB per file version; if the file changed during loading, refresh before expanding.
+
 In the custom-path viewer, **Fetch origin** updates `origin/*` remote-tracking branches and refreshes the comparison. When All changes uses a local base with a matching `origin/*` branch, it switches the comparison to that remote-tracking branch. This does not move local branches or change worktree files; it requires access to `origin` and reports errors without changing the selection. It does not prune deleted branches.
 
 | Scope | What it shows |

@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process";
+import { open, realpath } from "node:fs/promises";
+import { relative, resolve } from "node:path";
+import { validWorkspacePath } from "../core/worktree";
 import type { Commit, CommitSelection } from "../shared/contracts";
 import type { ChangedFile } from "../core/tree";
 
@@ -132,8 +135,7 @@ export async function committedPatch(workspace: string, input: { from: string; t
   return { path: input.path, patch, truncated: false };
 }
 
-export async function committedContents(workspace: string, input: { from: string; to: string; path: string; previousPath: string | null }, signal?: AbortSignal) {
-  async function read(revision: string, path: string) {
+async function revisionText(workspace: string, revision: string, path: string, signal?: AbortSignal) {
     const entry = await git(workspace, ["ls-tree", "-z", revision, "--", `:(literal)${path}`], signal);
     if (!entry) return ""; // Added/deleted files and the empty tree before the root commit.
     const match = /^\d+ blob ([0-9a-f]+)\t/.exec(entry);
@@ -144,7 +146,39 @@ export async function committedContents(workspace: string, input: { from: string
     const content = await git(workspace, ["cat-file", "blob", match[1]], signal);
     if (content.includes("\0")) throw new Error("Context is unavailable for binary files.");
     return content;
-  }
-  const [old, next] = await Promise.all([read(input.from, input.previousPath ?? input.path), read(input.to, input.path)]);
+}
+async function worktreeText(workspace: string, path: string, signal?: AbortSignal) {
+  if (!validWorkspacePath(path)) throw new Error("Invalid file path.");
+  let absolute: string;
+  const root = await realpath(workspace);
+  try { absolute = await realpath(resolve(root, path)); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return ""; throw error; }
+  if (!validWorkspacePath(relative(root, absolute).replaceAll("\\", "/"))) throw new Error("File is outside the workspace.");
+  const file = await open(absolute, "r");
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Context requires a regular file.");
+    if (info.size > 512 * 1024) throw new Error("Context exceeds the 512 KiB per-file limit.");
+    const buffer = Buffer.alloc(512 * 1024 + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      signal?.throwIfAborted();
+      const read = await file.read(buffer, size, buffer.length - size, size);
+      if (!read.bytesRead) break;
+      size += read.bytesRead;
+    }
+    if (size > 512 * 1024) throw new Error("Context exceeds the 512 KiB per-file limit.");
+    const content = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, size));
+    if (content.includes("\0")) throw new Error("Context is unavailable for binary files.");
+    return content;
+  } finally { await file.close(); }
+}
+export async function workingContents(workspace: string, input: { path: string; previousPath: string | null; branch?: string }, signal?: AbortSignal) {
+  const base = await workingBase(workspace, signal, input.branch);
+  const [old, next] = await Promise.all([revisionText(workspace, base, input.previousPath ?? input.path, signal), worktreeText(workspace, input.path, signal)]);
+  return { old, next };
+}
+export async function committedContents(workspace: string, input: { from: string; to: string; path: string; previousPath: string | null }, signal?: AbortSignal) {
+  const [old, next] = await Promise.all([revisionText(workspace, input.from, input.previousPath ?? input.path, signal), revisionText(workspace, input.to, input.path, signal)]);
   return { old, next };
 }

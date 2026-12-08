@@ -14,6 +14,8 @@ Custom-path mode offers **Fetch origin**: on explicit user action it fetches ori
 
 The Repository path field accepts an absolute local Git worktree or a path relative to the thread workspace. The server resolves it on the environment host to its Git root; the selected path is persisted per tab. Custom comparison, branch, commits, file, tree and layout choices are stored separately per tab and repository path in browser storage. Use thread workspace resets the selected path. Custom mode supports uncommitted changes, comparisons with a selected branch, recent commits and individual commits. It has a separate tree and text-diff viewer; full-tree browsing, images and workspace file mentions remain in the thread-workspace viewer. Custom diff quotes include an absolute path.
 
+Custom-path diffs load bounded old/new contents to hydrate the patch for unchanged-line expansion. Working-copy reads are confined to the resolved worktree; committed comparisons read pinned Git revisions. The viewer verifies that contents match the patch and reports unavailable or stale context without hiding the patch.
+
 - `All changes` compares branch and working-copy changes with the selected comparison branch. Before the first commit, both metadata and patches use the working-copy target.
 - `Uncommitted` shows staged, unstaged, and untracked changes together.
 - `Base` is BB's native searchable branch picker, with local and remote branches. Selection applies immediately. The reset button restores automatic selection; hover Auto/Manual for its source.

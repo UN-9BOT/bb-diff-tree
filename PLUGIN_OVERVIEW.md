@@ -6,6 +6,8 @@ Use **Repository path** to review a local nested Git repository or another workt
 
 Open Diff Tree again to create a separate tab with its own repository and review state.
 
+In custom-path diffs, expand unchanged lines between changes and at file edges using the same controls as the thread-workspace viewer.
+
 Use **Fetch origin** to update remote-tracking branches and, when possible, compare against the matching `origin/*` branch. Local branches and worktree files are not changed.
 
 Choose all branch changes, uncommitted work, a range from a chosen starting commit through HEAD, or a single commit. Pick a comparison branch with BB's searchable branch picker. When BB recorded a branch's creation source, Diff Tree uses it as the automatic comparison default.

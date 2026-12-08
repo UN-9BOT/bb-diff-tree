@@ -38,6 +38,10 @@ export default function plugin(bb: BbPluginApi) {
       const target = await customWorkspace(environmentId, customPath);
       return host.call("workingPatch", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
     },
+    workingContents: async ({ environmentId, customPath, ...input }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("workingContents", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
     customHistory: async ({ environmentId, customPath }) => {
       const target = await customWorkspace(environmentId, customPath);
       return host.call("history", { workspace: target.path }, { hostId: target.hostId, signal: lifecycle.signal });
@@ -49,6 +53,10 @@ export default function plugin(bb: BbPluginApi) {
     customCommittedPatch: async ({ environmentId, customPath, ...input }) => {
       const target = await customWorkspace(environmentId, customPath);
       return host.call("patch", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    customCommittedContents: async ({ environmentId, customPath, ...input }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("contents", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
     },
     imageDiff: async ({ environmentId, ...input }) => {
       const target = await workspace(environmentId);

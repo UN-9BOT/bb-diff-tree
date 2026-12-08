@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { buildTree, filterFiles } from "../../core/tree";
 import type { ChangedFile } from "../../core/tree";
+import type { DiffContents } from "../../core/diff-context";
 import { changedEntries } from "../../core/worktree";
 import type { rpcContract, Commit } from "../../shared/contracts";
 import { InteractiveDiff } from "./interactive-diff";
@@ -42,6 +43,8 @@ export function CustomRepository({ threadId, instance, environmentId, path, onCh
   const [files, setFiles] = useState<ChangedFile[]>([]);
   const [range, setRange] = useState<{ from: string; to: string }>();
   const [patch, setPatch] = useState("");
+  const [contents, setContents] = useState<DiffContents>();
+  const [contextError, setContextError] = useState("");
   const [error, setError] = useState("");
   const [fetching, setFetching] = useState(false);
   const [fetchStatus, setFetchStatus] = useState("");
@@ -92,11 +95,15 @@ export function CustomRepository({ threadId, instance, environmentId, path, onCh
   useEffect(() => {
     const file = files.find(item => item.path === selected);
     if (!file || ((scope === "commit" || scope === "recent") && !range)) return;
-    let active = true; setPatch("");
+    let active = true; setPatch(""); setContents(undefined); setContextError("");
     const result = scope === "working" || scope === "all"
       ? rpc.call("workingPatch", { environmentId, customPath: path, path: file.path, untracked: file.origin === "untracked", ...(scope === "all" ? { branch } : {}) })
       : rpc.call("customCommittedPatch", { environmentId, customPath: path, ...range!, path: file.path, previousPath: file.previousPath });
     result.then(value => { if (active) setPatch(value.patch); }, cause => { if (active) setError(String(cause)); });
+    const full = scope === "working" || scope === "all"
+      ? rpc.call("workingContents", { environmentId, customPath: path, path: file.path, previousPath: file.previousPath, ...(scope === "all" ? { branch } : {}) })
+      : rpc.call("customCommittedContents", { environmentId, customPath: path, ...range!, path: file.path, previousPath: file.previousPath });
+    full.then(value => { if (active) setContents(value); }, cause => { if (active) setContextError(cause instanceof Error ? cause.message : String(cause)); });
     return () => { active = false; };
   }, [rpc, environmentId, path, files, selected, scope, range, branch]);
   return <div className="dt-root">
@@ -114,7 +121,7 @@ export function CustomRepository({ threadId, instance, environmentId, path, onCh
       <div className="dt-tree-toolbar"><span>{filtered.length} / {files.length} files</span><button type="button" title="Expand all" aria-label="Expand all" onClick={() => update({ collapsed: [] })}><ActionIcon kind="expand" /></button><button type="button" title="Collapse all" aria-label="Collapse all" disabled={!!query.trim()} onClick={() => update({ collapsed: directoryPaths(tree) })}><ActionIcon kind="collapse" /></button></div>
       <nav aria-label="Changes tree" className="dt-tree" onKeyDown={navigateRows}>{filtered.length ? <TreeRows directory={tree} collapsed={collapsed} toggle={toggle} selected={selected} select={path => update({ selected: path })} searching={!!query.trim()} /> : <div className="dt-notice">{query ? "No matching files." : "No changes."}</div>}</nav>
       <footer className="dt-summary"><Stats {...buildTree(changedEntries(files))} /><span>{scope === "working" ? "Working copy" : scope === "all" ? `From ${branch}` : sha.slice(0, 8)}</span></footer></aside>
-      <div className="dt-content"><div className="dt-view-toolbar"><strong>{selected}</strong><div className="dt-segment"><button type="button" aria-pressed={view === "unified"} onClick={() => update({ view: "unified" })}>Unified</button><button type="button" aria-pressed={view === "split"} onClick={() => update({ view: "split" })}>Split</button></div></div><div className="dt-diff-body">{patch && <InteractiveDiff patch={patch} path={`${path}/${selected}`} revision={scope === "working" ? "Working copy" : sha} view={view} />}</div></div>
+      <div className="dt-content"><div className="dt-view-toolbar"><strong>{selected}</strong><div className="dt-segment"><button type="button" aria-pressed={view === "unified"} onClick={() => update({ view: "unified" })}>Unified</button><button type="button" aria-pressed={view === "split"} onClick={() => update({ view: "split" })}>Split</button></div></div><div className="dt-diff-body">{patch && <InteractiveDiff patch={patch} path={`${path}/${selected}`} revision={scope === "working" ? "Working copy" : sha} view={view} contents={contents} contextError={contextError || undefined} />}</div></div>
     </div>
   </div>;
 }

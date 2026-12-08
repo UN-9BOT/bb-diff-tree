@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { afterEach, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, renameSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, renameSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, branches, fetchOrigin } from "../../src/host/git-history";
+import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, workingContents, branches, fetchOrigin } from "../../src/host/git-history";
 import { hostContract } from "../../src/shared/contracts";
 
 const roots: string[] = [];
@@ -43,6 +43,13 @@ it("compares a selected branch and the working copy against their merge base", a
   const result = await workingChanges(path, undefined, "main");
   expect(result.files.map(file => file.path).sort()).toEqual(["base.txt", "feature.txt"]);
   expect((await workingPatch(path, "feature.txt", false, undefined, "main")).patch).toContain("+committed");
+  expect(await workingContents(path, { path: "base.txt", previousPath: null, branch: "main" })).toEqual({ old: "base\n", next: "changed\n" });
+});
+it("keeps context reads inside the selected worktree", async () => {
+  const path = repo(); commit(path, "file.txt", "base\n", "Initial");
+  const outside = repo(); writeFileSync(join(outside, "secret.txt"), "outside\n");
+  symlinkSync(join(outside, "secret.txt"), join(path, "escape.txt"));
+  await expect(workingContents(path, { path: "escape.txt", previousPath: null })).rejects.toThrow(/outside/);
 });
 it("lists branches from the chosen repository", async () => {
   const path = repo(); commit(path, "base.txt", "base\n", "Initial"); git(path, "branch", "feature");
