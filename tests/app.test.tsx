@@ -73,6 +73,26 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("switches to a custom repository and restores the thread workspace", async () => {
+    const slot = await open([file("outer.ts")], {}, {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      workingChanges: () => ({ files: [file("inner.ts")], truncated: false }),
+      workingPatch: () => patch("inner.ts"),
+    });
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await slot.findByRole("button", { name: "inner.ts" });
+    expect(slot.queryByText("outer.ts")).toBeNull();
+    fireEvent.click(slot.getByRole("button", { name: "Use thread workspace" }));
+    await slot.findByRole("button", { name: /outer.ts/ });
+  });
+  it("keeps the existing workspace when a custom path is invalid", async () => {
+    const slot = await open([file("outer.ts")], {}, { resolveWorkspace: () => { throw new Error("Not a Git repository"); } });
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/missing" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    expect((await slot.findByRole("alert")).textContent).toContain("Not a Git repository");
+    expect(slot.getByRole("button", { name: /outer.ts/ })).toBeTruthy();
+  });
   it("keeps source rendering independent of ambient viewport and worker state", async () => {
     const accessed = vi.fn(() => { throw new Error("Ambient renderer state must not be used"); });
     const virtualizer = new Proxy({} as Virtualizer, { get: accessed });

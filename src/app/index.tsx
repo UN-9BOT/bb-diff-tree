@@ -21,6 +21,7 @@ import { mountChatFileLinks } from "./chat-file-links";
 import { useFileRequest } from "./file-navigation";
 import { DiffLoading } from "./components/diff-loading";
 import { FileSource } from "./components/file-source";
+import { CustomRepository, RepositoryPath } from "./components/custom-repository";
 import { useWorktree } from "./hooks/use-worktree";
 import { changedEntries, worktreeEntries, validWorkspacePath } from "../core/worktree";
 import type { BrowserFile } from "../core/worktree";
@@ -178,7 +179,10 @@ function ThreadPanel({ threadId }: { threadId: string }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [preferences.refreshOnReturn]);
+  const setCustomPath = (customPath: string) => update({ customPath });
+  if (state.customPath && environment) return <CustomRepository key={state.customPath} environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />;
   return <div className="dt-root">
+    {environment && <RepositoryPath environmentId={environment.id} path={state.customPath} onChange={setCustomPath} />}
     <header className="dt-toolbar">
       <div className="dt-brand"><Icon name="GitBranch" className="dt-icon" /><strong>Diff Tree</strong></div>
       <div className="dt-toolbar-fields">

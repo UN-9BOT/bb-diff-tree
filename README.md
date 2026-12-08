@@ -48,6 +48,8 @@ Git installs build the plugin through BB; Node and npm are only needed when deve
 
 ## Review changes
 
+Enter a local Git repository or worktree in **Repository path** and press **Use path** to review it without changing the thread workspace. Relative paths start at the thread workspace; an absolute path can point outside it. The selected root is remembered per thread. Use **Use thread workspace** to return. The custom-path viewer supports uncommitted changes, comparison with a selected branch, and commit history, with path search and unified/split diffs. The full-worktree browser, image previews, and workspace file links are available in the original thread-workspace viewer. Custom-path quotes identify files by absolute path.
+
 | Scope | What it shows |
 | --- | --- |
 | **All changes** | The branch and working copy relative to the selected comparison branch. Before the first commit, shows staged, unstaged, and untracked files. |

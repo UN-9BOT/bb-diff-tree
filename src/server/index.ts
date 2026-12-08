@@ -12,7 +12,40 @@ export default function plugin(bb: BbPluginApi) {
     if (!environment.path || !environment.isGitRepo) throw new Error("This environment has no Git workspace.");
     return { path: environment.path, hostId: environment.hostId };
   }
+  async function customWorkspace(environmentId: string, customPath: string) {
+    const target = await workspace(environmentId);
+    const resolved = await host.call("resolveWorkspace", { workspace: target.path, customPath }, { hostId: target.hostId, signal: lifecycle.signal });
+    return { ...target, path: resolved.path };
+  }
   bb.rpc.register(rpcContract, {
+    resolveWorkspace: async ({ environmentId, customPath }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return { path: target.path };
+    },
+    workingChanges: async ({ environmentId, customPath, branch }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("workingChanges", { workspace: target.path, branch }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    customBranches: async ({ environmentId, customPath }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("branches", { workspace: target.path }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    workingPatch: async ({ environmentId, customPath, ...input }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("workingPatch", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    customHistory: async ({ environmentId, customPath }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("history", { workspace: target.path }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    customCommittedChanges: async ({ environmentId, customPath, selection }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("changes", { workspace: target.path, selection }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
+    customCommittedPatch: async ({ environmentId, customPath, ...input }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("patch", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
     imageDiff: async ({ environmentId, ...input }) => {
       const target = await workspace(environmentId);
       return host.call("imageDiff", { workspace: target.path, ...input }, { hostId: target.hostId, signal: lifecycle.signal });

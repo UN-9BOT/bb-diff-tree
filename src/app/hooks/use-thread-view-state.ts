@@ -36,6 +36,7 @@ export function revealTreeFile(tree: TreeViewState, path: string): TreeViewState
 }
 
 export interface ThreadViewState {
+  customPath: string;
   scope: Scope;
   base: string;
   count: number;
@@ -58,6 +59,7 @@ function readState(key: string): ThreadViewState {
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed as Record<string, unknown>;
   } catch { /* Storage may be unavailable or contain an older, invalid value. */ }
   return {
+    customPath: typeof value.customPath === "string" && value.customPath.length <= 4096 && !value.customPath.includes("\0") ? value.customPath : "",
     scope: value.scope === "uncommitted" || value.scope === "recent" || value.scope === "commit" ? value.scope : "all",
     base: typeof value.base === "string" && value.base.length <= 1024 ? value.base : "",
     count: typeof value.count === "number" && Number.isInteger(value.count) && value.count >= 1 && value.count <= 100 ? value.count : 1,

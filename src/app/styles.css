@@ -117,3 +117,6 @@
 .dt-source-plain { display: grid; grid-template-columns: max-content minmax(max-content, 1fr); font: var(--diffs-font-size, 12px) / var(--diffs-line-height, 18px) ui-monospace, monospace; }
 .dt-source-plain pre { margin: 0; padding: 12px; font: inherit; white-space: pre; }
 .dt-source-numbers { color: var(--muted-foreground); text-align: right; border-right: 1px solid var(--border); user-select: none; }
+.dt-path-control { display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.dt-path-control label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 240px; }
+.dt-path-control input { flex: 1; min-width: 100px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px; }

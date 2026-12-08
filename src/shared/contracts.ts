@@ -6,6 +6,8 @@ import { validWorkspacePath } from "../core/worktree";
 const oid = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/);
 const workspace = z.string().min(1).max(16384);
 const environmentId = z.string().min(1).max(200);
+const customPath = z.string().min(1).max(4096).refine(value => !value.includes("\0"));
+const branch = z.string().min(1).max(1024).optional();
 const path = z.string().min(1).max(16384).refine(value => !value.startsWith("/") && !value.includes("\0") && !value.split(/[\\/]/).includes(".."), "Expected a workspace-relative file path");
 export const commitSchema = z.object({ sha: oid, shortSha: z.string(), subject: z.string(), author: z.string(), timestamp: z.number() }).strict();
 export const selectionSchema = z.discriminatedUnion("kind", [
@@ -29,6 +31,10 @@ const imageInput = {
   ]),
 };
 export const hostContract = defineRpcContract({
+  resolveWorkspace: { input: z.object({ workspace, customPath }).strict(), output: z.object({ path: workspace }).strict() },
+  workingChanges: { input: z.object({ workspace, branch }).strict(), output: z.object({ files: z.array(fileSchema), truncated: z.boolean() }).strict() },
+  workingPatch: { input: z.object({ workspace, path, untracked: z.boolean(), branch }).strict(), output: patchOutput },
+  branches: { input: z.object({ workspace }).strict(), output: z.array(z.string()) },
   imageDiff: { input: z.object({ workspace, ...imageInput }).strict(), output: imagePairSchema },
   imageFile: { input: z.object({ workspace, path: imagePath }).strict(), output: imageSideSchema },
   history: { input: z.object({ workspace }).strict(), output: historyOutput },
@@ -37,6 +43,13 @@ export const hostContract = defineRpcContract({
   contents: { input: z.object({ workspace, ...patchInput }).strict(), output: contentsOutput },
 });
 export const rpcContract = defineRpcContract({
+  resolveWorkspace: { input: z.object({ environmentId, customPath }).strict(), output: z.object({ path: workspace }).strict() },
+  workingChanges: { input: z.object({ environmentId, customPath, branch }).strict(), output: z.object({ files: z.array(fileSchema), truncated: z.boolean() }).strict() },
+  workingPatch: { input: z.object({ environmentId, customPath, path, untracked: z.boolean(), branch }).strict(), output: patchOutput },
+  customBranches: { input: z.object({ environmentId, customPath }).strict(), output: z.array(z.string()) },
+  customHistory: { input: z.object({ environmentId, customPath }).strict(), output: historyOutput },
+  customCommittedChanges: { input: z.object({ environmentId, customPath, selection: selectionSchema }).strict(), output: changesOutput },
+  customCommittedPatch: { input: z.object({ environmentId, customPath, ...patchInput }).strict(), output: patchOutput },
   imageDiff: { input: z.object({ environmentId, ...imageInput }).strict(), output: imagePairSchema },
   imageFile: { input: z.object({ environmentId, path: imagePath }).strict(), output: imageSideSchema },
   history: { input: z.object({ environmentId }).strict(), output: historyOutput },

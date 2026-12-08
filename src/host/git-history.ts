@@ -5,13 +5,13 @@ import type { ChangedFile } from "../core/tree";
 class GitError extends Error {
   constructor(message: string, readonly code: unknown) { super(message); }
 }
-export async function git(workspace: string, args: string[], signal?: AbortSignal): Promise<string> {
+export async function git(workspace: string, args: string[], signal?: AbortSignal, allowDiffExit = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile("git", ["--no-pager", "-c", "core.quotePath=false", "-C", workspace, ...args], {
       encoding: "utf8", timeout: 20000, maxBuffer: 4 * 1024 * 1024, signal,
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
     }, (error, stdout, stderr) => {
-      if (error) reject(new GitError(error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "Diff exceeds the 4 MiB preview limit." : stderr.trim() || error.message, error.code));
+      if (error && !(allowDiffExit && error.code === 1)) reject(new GitError(error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "Diff exceeds the 4 MiB preview limit." : stderr.trim() || error.message, error.code));
       else resolve(stdout);
     });
     child.stdin?.end();
@@ -33,6 +33,10 @@ export async function history(workspace: string, signal?: AbortSignal) {
     commits.push({ sha, shortSha: sha.slice(0, 8), timestamp: Number(fields[i + 1]), author: fields[i + 2], subject: fields[i + 3] });
   }
   return { commits: commits.slice(0, 200), hasMore: commits.length > 200 };
+}
+export async function branches(workspace: string, signal?: AbortSignal) {
+  const output = await git(workspace, ["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes"], signal);
+  return output.split("\n").filter(name => name && !name.endsWith("/HEAD")).slice(0, 1000);
 }
 
 function statusKind(status: string): ChangedFile["changeKind"] {
@@ -62,6 +66,34 @@ function parseFiles(names: string, statistics: string): ChangedFile[] {
   return files;
 }
 const diffArgs = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--find-renames"];
+async function workingBase(workspace: string, signal?: AbortSignal, branch?: string) {
+  const tip = await head(workspace, signal);
+  if (branch) {
+    if (!tip) throw new Error("Cannot compare branches before the first commit.");
+    const ref = (await git(workspace, ["rev-parse", "--verify", "--end-of-options", `${branch}^{commit}`], signal)).trim();
+    return (await git(workspace, ["merge-base", tip, ref], signal)).trim();
+  }
+  return tip ?? (await git(workspace, ["hash-object", "-t", "tree", "--stdin"], signal)).trim();
+}
+export async function workingChanges(workspace: string, signal?: AbortSignal, branch?: string) {
+  const base = await workingBase(workspace, signal, branch);
+  const [names, statistics, untracked] = await Promise.all([
+    git(workspace, [...diffArgs, "--name-status", "-z", base, "--"], signal),
+    git(workspace, [...diffArgs, "--numstat", "-z", base, "--"], signal),
+    git(workspace, ["ls-files", "--others", "--exclude-standard", "-z"], signal),
+  ]);
+  const files = parseFiles(names, statistics);
+  for (const path of untracked.split("\0").filter(Boolean)) files.push({ path, previousPath: null, additions: 0, deletions: 0, binary: false, changeKind: "added", loadMode: "on_demand", origin: "untracked" });
+  return { files: files.slice(0, 10000), truncated: files.length > 10000 };
+}
+export async function workingPatch(workspace: string, path: string, untracked: boolean, signal?: AbortSignal, branch?: string) {
+  if (!path || path.startsWith("/") || path.split(/[\\/]/).includes("..") || path.includes("\0")) throw new Error("Invalid file path.");
+  const base = await workingBase(workspace, signal, branch);
+  const patch = untracked
+    ? await git(workspace, [...diffArgs, "--no-index", "--", "/dev/null", `./${path}`], signal, true)
+    : await git(workspace, [...diffArgs, "--patch", base, "--", `:(literal)${path}`], signal);
+  return { path, patch, truncated: false };
+}
 export async function committedChanges(workspace: string, selection: CommitSelection, signal?: AbortSignal) {
   const tip = await head(workspace, signal);
   if (!tip) throw new Error("No commits yet. Use Uncommitted to view working-copy changes.");

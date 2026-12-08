@@ -22,7 +22,7 @@ Install the checkout with `bb plugin install .`, then run `bb plugin dev .` whil
 
 Use public Plugin SDK surfaces and BB's shared runtime. Keep the SDK and Pierre declarations aligned with the tested BB version. Do not import private BB modules or bundle another React/Pierre runtime.
 
-Git commands must use argument arrays without a shell, literal pathspecs, bounded output, and cancellation. Frontend input must not choose arbitrary workspace or host paths. Chat actions must preserve the draft and never send it.
+Git commands must use argument arrays without a shell, literal pathspecs, bounded output, and cancellation. A custom repository path is explicitly selected by the user, resolved to a Git worktree on the thread environment's host, and must never change the thread environment. Chat actions must preserve the draft and never send it; custom paths must be identified unambiguously.
 
 ## Verification
 

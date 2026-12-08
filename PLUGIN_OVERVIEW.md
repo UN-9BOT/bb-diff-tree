@@ -2,6 +2,8 @@ Keep large reviews organized by directory, with file counts and line statistics 
 
 ## Review the right changes
 
+Use **Repository path** to review a local nested Git repository or another worktree while staying in the same thread. Enter an absolute path or a path relative to the thread workspace; reset it with **Use thread workspace**. The selected path is remembered per thread. The custom-path viewer supports branch comparisons, uncommitted changes, commit history, search and unified/split diffs; full-tree browsing and image previews remain available in the thread-workspace viewer.
+
 Choose all branch changes, uncommitted work, a range from a chosen starting commit through HEAD, or a single commit. Pick a comparison branch with BB's searchable branch picker. When BB recorded a branch's creation source, Diff Tree uses it as the automatic comparison default.
 
 Return to a chat with its comparison, selected file, layout and folder expansion restored. Changes and Full tree remember their own selected paths and searches. Review state stays in this browser; file contents and chat drafts are not stored with it.

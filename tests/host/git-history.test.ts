@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { history, committedChanges, committedPatch, committedContents } from "../../src/host/git-history";
+import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, branches } from "../../src/host/git-history";
 import { hostContract } from "../../src/shared/contracts";
 
 const roots: string[] = [];
@@ -19,6 +19,49 @@ function commit(path: string, name: string, content: string, subject: string) {
   writeFileSync(join(path, name), content); git(path, "add", "--", name); git(path, "commit", "-m", subject); return git(path, "rev-parse", "HEAD");
 }
 afterEach(() => { roots.splice(0).forEach(path => rmSync(path, { recursive: true, force: true })); });
+
+it("shows changes from the selected repository, including untracked files", async () => {
+  const outer = repo();
+  const inner = join(outer, "backend"); mkdirSync(inner); git(inner, "init", "-b", "main");
+  git(inner, "config", "user.name", "Diff Tree Test"); git(inner, "config", "user.email", "diff-tree@example.invalid");
+  commit(inner, "tracked.txt", "before\n", "Initial");
+  writeFileSync(join(inner, "tracked.txt"), "after\n");
+  writeFileSync(join(inner, "new.txt"), "new\n");
+  const result = await workingChanges(inner);
+  expect(result.files.map(file => file.path).sort()).toEqual(["new.txt", "tracked.txt"]);
+  expect(result.files.find(file => file.path === "new.txt")).toMatchObject({ changeKind: "added", origin: "untracked" });
+});
+it("previews an untracked file from the selected worktree", async () => {
+  const path = repo(); commit(path, "base.txt", "base\n", "Initial");
+  writeFileSync(join(path, "new.txt"), "hello\n");
+  expect((await workingPatch(path, "new.txt", true)).patch).toContain("+hello");
+});
+it("compares a selected branch and the working copy against their merge base", async () => {
+  const path = repo(); commit(path, "base.txt", "base\n", "Initial");
+  git(path, "checkout", "-b", "feature"); commit(path, "feature.txt", "committed\n", "Feature");
+  writeFileSync(join(path, "base.txt"), "changed\n");
+  const result = await workingChanges(path, undefined, "main");
+  expect(result.files.map(file => file.path).sort()).toEqual(["base.txt", "feature.txt"]);
+  expect((await workingPatch(path, "feature.txt", false, undefined, "main")).patch).toContain("+committed");
+});
+it("lists branches from the chosen repository", async () => {
+  const path = repo(); commit(path, "base.txt", "base\n", "Initial"); git(path, "branch", "feature");
+  expect(await branches(path)).toEqual(["feature", "main"]);
+});
+it("keeps changes in two worktrees of one repository separate", async () => {
+  const path = repo(); commit(path, "base.txt", "base\n", "Initial");
+  const other = `${path}-worktree`; roots.push(other);
+  git(path, "worktree", "add", "-b", "feature", other);
+  writeFileSync(join(other, "base.txt"), "feature\n");
+  expect((await workingChanges(path)).files).toEqual([]);
+  expect((await workingChanges(other)).files.map(file => file.path)).toEqual(["base.txt"]);
+  expect((await workingPatch(other, "base.txt", false)).patch).toContain("+feature");
+});
+it("shows new files before the first commit", async () => {
+  const path = repo(); writeFileSync(join(path, "first.txt"), "first\n");
+  const result = await workingChanges(path);
+  expect(result.files.map(file => file.path)).toEqual(["first.txt"]);
+});
 
 it("returns an empty history before the first commit", async () => {
   const path = repo();
