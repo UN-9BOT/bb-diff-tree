@@ -50,6 +50,8 @@ Git installs build the plugin through BB; Node and npm are only needed when deve
 
 Enter a local Git repository or worktree in **Repository path** and press **Use path** to review it without changing the thread workspace. Relative paths start at the thread workspace; an absolute path can point outside it. The selected root is remembered per thread. The scope, branch, commits, selected file, search, folder state and layout are saved separately for each thread and repository in browser storage. Use **Use thread workspace** to return. The custom-path viewer supports uncommitted changes, comparison with a selected branch, and commit history, with path search and unified/split diffs. The full-worktree browser, image previews, and workspace file links are available in the original thread-workspace viewer. Custom-path quotes identify files by absolute path.
 
+In the custom-path viewer, **Fetch origin** updates `origin/*` remote-tracking branches and refreshes the comparison. When All changes uses a local base with a matching `origin/*` branch, it switches the comparison to that remote-tracking branch. This does not move local branches or change worktree files; it requires access to `origin` and reports errors without changing the selection. It does not prune deleted branches.
+
 | Scope | What it shows |
 | --- | --- |
 | **All changes** | The branch and working copy relative to the selected comparison branch. Before the first commit, shows staged, unstaged, and untracked files. |
@@ -117,7 +119,7 @@ BB 0.46.1 has no public file-link interception slot. The optional routing uses a
 
 Diff Tree is a separate panel. It does not replace BB's built-in Changes panel and does not stage, revert, or write commits.
 
-Workspace metadata and branch/working-copy diffs use the public BB SDK. Committed comparisons run bounded, read-only Git commands on the environment's host through typed RPC. The server resolves the host and workspace from the environment ID; the frontend cannot supply an arbitrary host path. Commands run without a shell, optional Git locks, external diff drivers, text converters, or network Git operations.
+Workspace metadata and branch/working-copy diffs use the public BB SDK. Committed comparisons run bounded, read-only Git commands on the environment's host through typed RPC. A custom path is resolved to a Git worktree on that host. Commands run without a shell or external diff drivers. Fetch origin is the explicit network operation and updates remote-tracking refs.
 
 Historical patches and context are pinned to object IDs. Full versions must match the patch before unchanged lines can expand; refresh if the working copy changes during loading. Context is limited to **512 KiB per version**. Binary files, large files, unavailable context, and truncated results show notices while supported patches remain readable.
 

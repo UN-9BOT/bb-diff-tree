@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, branches } from "../../src/host/git-history";
+import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, branches, fetchOrigin } from "../../src/host/git-history";
 import { hostContract } from "../../src/shared/contracts";
 
 const roots: string[] = [];
@@ -47,6 +47,20 @@ it("compares a selected branch and the working copy against their merge base", a
 it("lists branches from the chosen repository", async () => {
   const path = repo(); commit(path, "base.txt", "base\n", "Initial"); git(path, "branch", "feature");
   expect(await branches(path)).toEqual(["feature", "main"]);
+});
+it("fetches remote branches without moving a local branch or altering worktree files", async () => {
+  const remote = repo();
+  const initial = commit(remote, "file.txt", "initial\n", "Initial");
+  const local = mkdtempSync(join(tmpdir(), "bb-diff-clone-")); roots.push(local);
+  execFileSync("git", ["clone", remote, local]);
+  const latest = commit(remote, "file.txt", "remote\n", "Remote update");
+  writeFileSync(join(local, "file.txt"), "local uncommitted\n");
+  const result = await fetchOrigin(local);
+  expect(result.branches).toContain("origin/main");
+  expect(git(local, "rev-parse", "origin/main")).toBe(latest);
+  expect(git(local, "rev-parse", "main")).toBe(initial);
+  expect(git(local, "status", "--porcelain")).toContain("file.txt");
+  expect((await workingPatch(local, "file.txt", false)).patch).toContain("+local uncommitted");
 });
 it("keeps changes in two worktrees of one repository separate", async () => {
   const path = repo(); commit(path, "base.txt", "base\n", "Initial");

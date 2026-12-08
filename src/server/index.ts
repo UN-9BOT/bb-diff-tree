@@ -18,6 +18,10 @@ export default function plugin(bb: BbPluginApi) {
     return { ...target, path: resolved.path };
   }
   bb.rpc.register(rpcContract, {
+    fetchOrigin: async ({ environmentId, customPath }) => {
+      const target = await customWorkspace(environmentId, customPath);
+      return host.call("fetchOrigin", { workspace: target.path }, { hostId: target.hostId, signal: lifecycle.signal });
+    },
     resolveWorkspace: async ({ environmentId, customPath }) => {
       const target = await customWorkspace(environmentId, customPath);
       return { path: target.path };

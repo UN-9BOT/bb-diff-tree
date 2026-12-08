@@ -16,7 +16,7 @@ Install the checkout with `bb plugin install .`, then run `bb plugin dev .` whil
 
 - `src/app` owns React components and SDK hooks.
 - `src/core` owns tree, comparison, context, and quote behavior; it must not import React hooks or backend code.
-- `src/host` runs bounded read-only Git operations on the enrolled workspace machine.
+- `src/host` runs bounded Git operations on the enrolled workspace machine. Only the explicit Fetch origin action writes remote-tracking refs; it does not change local branches or worktree files.
 - `src/server` resolves environment IDs and routes calls to the correct host.
 - `src/shared/contracts.ts` validates RPC inputs and outputs.
 

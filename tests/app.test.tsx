@@ -73,6 +73,44 @@ async function renderedSource(slot: Awaited<ReturnType<typeof open>>) {
 }
 
 describe("Diff Tree panel", () => {
+  it("fetches origin and compares against the updated remote-tracking branch", async () => {
+    const fetch = vi.fn(() => ({ branches: ["main", "origin/main"] }));
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      customBranches: () => ["main", "origin/main"],
+      workingChanges: () => ({ files: [file("app.ts")], truncated: false }),
+      workingPatch: () => patch("app.ts"),
+      fetchOrigin: fetch,
+    };
+    const slot = await open([], {}, rpc);
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await slot.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(slot.getByLabelText("Changes scope"), { target: { value: "all" } });
+    await slot.findByRole("option", { name: "main" });
+    fireEvent.click(slot.getByRole("button", { name: "Fetch origin" }));
+    await waitFor(() => expect((slot.getByLabelText("Base branch") as HTMLSelectElement).value).toBe("origin/main"));
+    expect(fetch).toHaveBeenCalledWith({ environmentId: "env-1", customPath: "/repos/backend" });
+    expect(await slot.findByText(/Updated origin/)).toBeTruthy();
+  });
+  it("reports fetch failures without changing the selected comparison branch", async () => {
+    const rpc = {
+      resolveWorkspace: () => ({ path: "/repos/backend" }),
+      customBranches: () => ["main", "origin/main"],
+      workingChanges: () => ({ files: [file("app.ts")], truncated: false }),
+      workingPatch: () => patch("app.ts"),
+      fetchOrigin: () => { throw new Error("origin is unavailable"); },
+    };
+    const slot = await open([], {}, rpc);
+    fireEvent.change(slot.getByLabelText("Repository path"), { target: { value: "/repos/backend" } });
+    fireEvent.click(slot.getByRole("button", { name: "Use path" }));
+    await slot.findByRole("button", { name: /app.ts/ });
+    fireEvent.change(slot.getByLabelText("Changes scope"), { target: { value: "all" } });
+    await slot.findByRole("option", { name: "origin/main" });
+    fireEvent.click(slot.getByRole("button", { name: "Fetch origin" }));
+    expect((await slot.findByRole("alert")).textContent).toContain("origin is unavailable");
+    expect((slot.getByLabelText("Base branch") as HTMLSelectElement).value).toBe("main");
+  });
   it("restores the custom repository comparison and branch after reopening the thread", async () => {
     const rpc = {
       resolveWorkspace: () => ({ path: "/repos/backend" }),

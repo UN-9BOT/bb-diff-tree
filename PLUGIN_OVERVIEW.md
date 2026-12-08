@@ -4,6 +4,8 @@ Keep large reviews organized by directory, with file counts and line statistics 
 
 Use **Repository path** to review a local nested Git repository or another worktree while staying in the same thread. Enter an absolute path or a path relative to the thread workspace; reset it with **Use thread workspace**. The selected path is remembered per thread, and comparison and tree choices are saved separately per thread and repository. The custom-path viewer supports branch comparisons, uncommitted changes, commit history, search and unified/split diffs; full-tree browsing and image previews remain available in the thread-workspace viewer.
 
+Use **Fetch origin** to update remote-tracking branches and, when possible, compare against the matching `origin/*` branch. Local branches and worktree files are not changed.
+
 Choose all branch changes, uncommitted work, a range from a chosen starting commit through HEAD, or a single commit. Pick a comparison branch with BB's searchable branch picker. When BB recorded a branch's creation source, Diff Tree uses it as the automatic comparison default.
 
 Return to a chat with its comparison, selected file, layout and folder expansion restored. Changes and Full tree remember their own selected paths and searches. Review state stays in this browser; file contents and chat drafts are not stored with it.
@@ -30,6 +32,6 @@ Use **Settings → Diff Tree** to toggle file icons, choose the initial layout, 
 
 ## Requirements and limits
 
-Requires BB 0.46.1+, Plugin SDK 0.6.49+, and a Git workspace. Commit history runs read-only Git commands on the workspace's enrolled BB host. No API key, paid account, external service, or icon download is needed.
+Requires BB 0.46.1+, Plugin SDK 0.6.49+, and a Git workspace. Commit history runs read-only Git commands on the workspace's enrolled BB host. Fetch origin requires access to the configured remote and its Git credentials. No separate API key or icon download is needed.
 
 This is a separate thread panel. Binary and oversized files show notices; full-file context and source previews are limited to 512 KiB per version and chat quotes to 500 diff rows. Worktree browsing honors Git ignore rules and BB's exclusions, with up to 10,000 paths per query; a partial-list notice prompts a narrower search. The plugin does not stage files, revert changes, or create commits.

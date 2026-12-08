@@ -1,6 +1,6 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
 import { hostContract } from "../shared/contracts";
-import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, git, branches } from "./git-history";
+import { history, committedChanges, committedPatch, committedContents, workingChanges, workingPatch, git, branches, fetchOrigin } from "./git-history";
 import { resolve } from "node:path";
 
 import { imageDiff, worktreeImage } from "./images";
@@ -8,6 +8,7 @@ import { imageDiff, worktreeImage } from "./images";
 export default experimental_defineHostEntry({
   contract: hostContract,
   handlers: {
+    fetchOrigin: ({ workspace }, context) => fetchOrigin(workspace, context.signal),
     resolveWorkspace: async ({ workspace, customPath }, context) => ({ path: (await git(resolve(workspace, customPath), ["rev-parse", "--show-toplevel"], context.signal)).trim() }),
     workingChanges: ({ workspace, branch }, context) => workingChanges(workspace, context.signal, branch),
     workingPatch: ({ workspace, path, untracked, branch }, context) => workingPatch(workspace, path, untracked, context.signal, branch),

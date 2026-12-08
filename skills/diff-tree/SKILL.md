@@ -7,7 +7,9 @@ description: Open or develop this plugin's directory-tree diff viewer in BB.
 
 This plugin adds a `Diff Tree` thread side-panel tab and a GitBranch button in the thread header.
 Open it with the header button or the right panel's `+` → `Diff Tree`.
-It reads the current thread's environment through the public SDK and never modifies repository files. Its UI is in English.
+It reads the current thread's environment through the public SDK. Its UI is in English.
+
+Custom-path mode offers **Fetch origin**: on explicit user action it fetches origin's branch refs into `refs/remotes/origin/*`, without pruning, moving local branches or modifying worktree files. In All changes, it selects the matching `origin/*` comparison branch when present and refreshes the diff. Fetch needs network and Git credentials and can fail; it is never automatic.
 
 The Repository path field accepts an absolute local Git worktree or a path relative to the thread workspace. The server resolves it on the environment host to its Git root; the selected path is persisted per thread. Custom comparison, branch, commits, file, tree and layout choices are stored separately per thread and repository path in browser storage. Use thread workspace resets the selected path. Custom mode supports uncommitted changes, comparisons with a selected branch, recent commits and individual commits. It has a separate tree and text-diff viewer; full-tree browsing, images and workspace file mentions remain in the thread-workspace viewer. Custom diff quotes include an absolute path.
 

@@ -31,6 +31,7 @@ const imageInput = {
   ]),
 };
 export const hostContract = defineRpcContract({
+  fetchOrigin: { input: z.object({ workspace }).strict(), output: z.object({ branches: z.array(z.string()) }).strict() },
   resolveWorkspace: { input: z.object({ workspace, customPath }).strict(), output: z.object({ path: workspace }).strict() },
   workingChanges: { input: z.object({ workspace, branch }).strict(), output: z.object({ files: z.array(fileSchema), truncated: z.boolean() }).strict() },
   workingPatch: { input: z.object({ workspace, path, untracked: z.boolean(), branch }).strict(), output: patchOutput },
@@ -43,6 +44,7 @@ export const hostContract = defineRpcContract({
   contents: { input: z.object({ workspace, ...patchInput }).strict(), output: contentsOutput },
 });
 export const rpcContract = defineRpcContract({
+  fetchOrigin: { input: z.object({ environmentId, customPath }).strict(), output: z.object({ branches: z.array(z.string()) }).strict() },
   resolveWorkspace: { input: z.object({ environmentId, customPath }).strict(), output: z.object({ path: workspace }).strict() },
   workingChanges: { input: z.object({ environmentId, customPath, branch }).strict(), output: z.object({ files: z.array(fileSchema), truncated: z.boolean() }).strict() },
   workingPatch: { input: z.object({ environmentId, customPath, path, untracked: z.boolean(), branch }).strict(), output: patchOutput },

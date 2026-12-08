@@ -5,10 +5,10 @@ import type { ChangedFile } from "../core/tree";
 class GitError extends Error {
   constructor(message: string, readonly code: unknown) { super(message); }
 }
-export async function git(workspace: string, args: string[], signal?: AbortSignal, allowDiffExit = false): Promise<string> {
+export async function git(workspace: string, args: string[], signal?: AbortSignal, allowDiffExit = false, timeout = 20000): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile("git", ["--no-pager", "-c", "core.quotePath=false", "-C", workspace, ...args], {
-      encoding: "utf8", timeout: 20000, maxBuffer: 4 * 1024 * 1024, signal,
+      encoding: "utf8", timeout, maxBuffer: 4 * 1024 * 1024, signal,
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
     }, (error, stdout, stderr) => {
       if (error && !(allowDiffExit && error.code === 1)) reject(new GitError(error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "Diff exceeds the 4 MiB preview limit." : stderr.trim() || error.message, error.code));
@@ -37,6 +37,10 @@ export async function history(workspace: string, signal?: AbortSignal) {
 export async function branches(workspace: string, signal?: AbortSignal) {
   const output = await git(workspace, ["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes"], signal);
   return output.split("\n").filter(name => name && !name.endsWith("/HEAD")).slice(0, 1000);
+}
+export async function fetchOrigin(workspace: string, signal?: AbortSignal) {
+  await git(workspace, ["fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-maintenance", "--no-prune", "origin", "+refs/heads/*:refs/remotes/origin/*"], signal, false, 120000);
+  return { branches: await branches(workspace, signal) };
 }
 
 function statusKind(status: string): ChangedFile["changeKind"] {
